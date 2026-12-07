@@ -1,0 +1,303 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidServerCreateTimestamps(data) {
+      return data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidServerUpdateTimestamps(data, prev) {
+      return data.createdAt == prev.createdAt &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+
+    function isValidTeacherProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('schoolName' in data) || (data.schoolName is string && data.schoolName.size() <= 100)) &&
+             (!('subject' in data) || (data.subject is string && data.subject.size() <= 80)) &&
+             data.mobileNumber is string && data.mobileNumber.size() >= 0 && data.mobileNumber.size() <= 25 &&
+             data.mobileVerified is bool &&
+             data.notificationChannelPref in ['APP', 'WHATSAPP', 'SMS'];
+    }
+
+    function isValidTaskCategory(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+             data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 9 &&
+             data.iconKey in ['lecture', 'lab', 'grading', 'meeting', 'exam', 'custom'];
+    }
+
+    function isValidPlannerItem(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.dateKey is string && data.dateKey.size() == 10 &&
+             data.startTime is string && data.startTime.size() == 5 &&
+             data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 480 &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 128 &&
+             data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 40 &&
+             data.categoryColorHex is string && data.categoryColorHex.size() >= 4 && data.categoryColorHex.size() <= 9 &&
+             data.classSection is string && data.classSection.size() <= 60 &&
+             data.planType in ['LECTURE', 'TASK', 'EXAM', 'MEETING'] &&
+             data.status in ['PLANNED', 'IN_PROGRESS', 'COMPLETED'] &&
+             data.reminderEnabled is bool &&
+             data.reminderMinutesBefore is int && data.reminderMinutesBefore >= 0 && data.reminderMinutesBefore <= 1440;
+    }
+
+    function isValidStudent(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+             data.rollNumber is string && data.rollNumber.size() >= 1 && data.rollNumber.size() <= 30 &&
+             data.classSection is string && data.classSection.size() >= 1 && data.classSection.size() <= 60 &&
+             data.parentName is string && data.parentName.size() <= 80 &&
+             data.mobileNumber is string && data.mobileNumber.size() <= 25 &&
+             data.notes is string && data.notes.size() <= 300;
+    }
+
+    function isValidAttendanceRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.studentId is string && data.studentId.size() >= 1 && data.studentId.size() <= 128 &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+             data.classSection is string && data.classSection.size() >= 1 && data.classSection.size() <= 60 &&
+             data.dateKey is string && data.dateKey.size() == 10 &&
+             data.status in ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'] &&
+             data.remark is string && data.remark.size() <= 200;
+    }
+
+    function isValidAssessment(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.classSection is string && data.classSection.size() >= 1 && data.classSection.size() <= 60 &&
+             data.dateKey is string && data.dateKey.size() == 10 &&
+             data.maxScore is int && data.maxScore >= 1 && data.maxScore <= 1000 &&
+             data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 40;
+    }
+
+    function isValidGradeEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.assessmentId is string && data.assessmentId.size() >= 1 && data.assessmentId.size() <= 128 &&
+             data.assessmentTitle is string && data.assessmentTitle.size() >= 1 && data.assessmentTitle.size() <= 100 &&
+             data.studentId is string && data.studentId.size() >= 1 && data.studentId.size() <= 128 &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+             data.classSection is string && data.classSection.size() >= 1 && data.classSection.size() <= 60 &&
+             data.score is number && data.score >= 0 && data.score <= data.maxScore &&
+             data.maxScore is int && data.maxScore >= 1 && data.maxScore <= 1000 &&
+             data.feedback is string && data.feedback.size() <= 300;
+    }
+
+    function isValidNotificationLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.studentId is string && data.studentId.size() <= 128 &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+             data.recipientPhone is string && data.recipientPhone.size() <= 25 &&
+             data.channel in ['APP', 'WHATSAPP', 'SMS'] &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 600 &&
+             data.scheduledAtMillis is int && data.scheduledAtMillis >= 0 &&
+             data.status in ['SCHEDULED', 'DISPATCHED', 'CANCELLED'];
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'mobileNumber', 'mobileVerified', 'notificationChannelPref', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'schoolName', 'subject', 'mobileNumber', 'mobileVerified', 'notificationChannelPref', 'createdAt', 'updatedAt']) &&
+                       isValidServerCreateTimestamps(incoming()) &&
+                       isValidTeacherProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidTeacherProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidServerUpdateTimestamps(incoming(), existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'schoolName', 'subject', 'mobileNumber', 'mobileVerified', 'notificationChannelPref', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /categories/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(categoryId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'colorHex', 'iconKey', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'colorHex', 'iconKey', 'createdAt', 'updatedAt']) &&
+                         isValidServerCreateTimestamps(incoming()) &&
+                         isValidTaskCategory(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(categoryId) &&
+                         isValidTaskCategory(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         isValidServerUpdateTimestamps(incoming(), existing()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'colorHex', 'iconKey', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(categoryId);
+      }
+
+      match /plans/{planId} {
+        allow get: if isOwner(userId) && isValidId(planId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'notes', 'dateKey', 'startTime', 'durationMinutes',
+                           'categoryId', 'categoryName', 'categoryColorHex', 'classSection',
+                           'planType', 'status', 'reminderEnabled', 'reminderMinutesBefore',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'notes', 'dateKey', 'startTime', 'durationMinutes',
+                           'categoryId', 'categoryName', 'categoryColorHex', 'classSection',
+                           'planType', 'status', 'reminderEnabled', 'reminderMinutesBefore',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidServerCreateTimestamps(incoming()) &&
+                         isValidPlannerItem(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         isValidPlannerItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         isValidServerUpdateTimestamps(incoming(), existing()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'notes', 'dateKey', 'startTime', 'durationMinutes',
+                           'categoryId', 'categoryName', 'categoryColorHex', 'classSection',
+                           'planType', 'status', 'reminderEnabled', 'reminderMinutesBefore',
+                           'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+
+      match /students/{studentId} {
+        allow get: if isOwner(userId) && isValidId(studentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(studentId) &&
+                         incoming().keys().hasAll(['userId', 'fullName', 'rollNumber', 'classSection', 'parentName', 'mobileNumber', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'fullName', 'rollNumber', 'classSection', 'parentName', 'mobileNumber', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidServerCreateTimestamps(incoming()) &&
+                         isValidStudent(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(studentId) &&
+                         isValidStudent(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         isValidServerUpdateTimestamps(incoming(), existing()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'rollNumber', 'classSection', 'parentName', 'mobileNumber', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(studentId);
+      }
+
+      match /attendance/{recordId} {
+        allow get: if isOwner(userId) && isValidId(recordId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(recordId) &&
+                         incoming().keys().hasAll(['userId', 'studentId', 'studentName', 'classSection', 'dateKey', 'status', 'remark', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'studentId', 'studentName', 'classSection', 'dateKey', 'status', 'remark', 'createdAt', 'updatedAt']) &&
+                         isValidServerCreateTimestamps(incoming()) &&
+                         isValidAttendanceRecord(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(recordId) &&
+                         isValidAttendanceRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().studentId == existing().studentId &&
+                         incoming().dateKey == existing().dateKey &&
+                         isValidServerUpdateTimestamps(incoming(), existing()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'classSection', 'status', 'remark', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(recordId);
+      }
+
+      match /assessments/{assessmentId} {
+        allow get: if isOwner(userId) && isValidId(assessmentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(assessmentId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'classSection', 'dateKey', 'maxScore', 'categoryName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'classSection', 'dateKey', 'maxScore', 'categoryName', 'createdAt', 'updatedAt']) &&
+                         isValidServerCreateTimestamps(incoming()) &&
+                         isValidAssessment(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(assessmentId) &&
+                         isValidAssessment(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         isValidServerUpdateTimestamps(incoming(), existing()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'classSection', 'dateKey', 'maxScore', 'categoryName', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(assessmentId);
+      }
+
+      match /grades/{gradeId} {
+        allow get: if isOwner(userId) && isValidId(gradeId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(gradeId) &&
+                         incoming().keys().hasAll(['userId', 'assessmentId', 'assessmentTitle', 'studentId', 'studentName', 'classSection', 'score', 'maxScore', 'feedback', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'assessmentId', 'assessmentTitle', 'studentId', 'studentName', 'classSection', 'score', 'maxScore', 'feedback', 'createdAt', 'updatedAt']) &&
+                         isValidServerCreateTimestamps(incoming()) &&
+                         isValidGradeEntry(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(gradeId) &&
+                         isValidGradeEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().assessmentId == existing().assessmentId &&
+                         incoming().studentId == existing().studentId &&
+                         isValidServerUpdateTimestamps(incoming(), existing()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['assessmentTitle', 'studentName', 'classSection', 'score', 'maxScore', 'feedback', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(gradeId);
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         incoming().keys().hasAll(['userId', 'studentId', 'studentName', 'recipientPhone', 'channel', 'message', 'scheduledAtMillis', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'studentId', 'studentName', 'recipientPhone', 'channel', 'message', 'scheduledAtMillis', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidServerCreateTimestamps(incoming()) &&
+                         isValidNotificationLog(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         isValidNotificationLog(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         existing().status == 'SCHEDULED' &&
+                         isValidServerUpdateTimestamps(incoming(), existing()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'channel', 'message', 'scheduledAtMillis', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+    }
+  }
+}

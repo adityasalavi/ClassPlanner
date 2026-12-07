@@ -1,0 +1,221 @@
+{
+  "entities": {
+    "TeacherProfile": {
+      "title": "TeacherProfile",
+      "description": "Authenticated teacher account profile including registered mobile number and notification preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "subject": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "mobileVerified": { "type": "boolean" },
+        "notificationChannelPref": {
+          "type": "string",
+          "enum": ["APP", "WHATSAPP", "SMS"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "mobileNumber", "mobileVerified", "notificationChannelPref", "createdAt", "updatedAt"]
+    },
+    "TaskCategory": {
+      "title": "TaskCategory",
+      "description": "Custom color-coded planner category defined by a teacher.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "iconKey": {
+          "type": "string",
+          "enum": ["lecture", "lab", "grading", "meeting", "exam", "custom"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "colorHex", "iconKey", "createdAt", "updatedAt"]
+    },
+    "PlannerItem": {
+      "title": "PlannerItem",
+      "description": "Scheduled monthly lecture, lesson plan, or task with category and reminder settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "startTime": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "categoryId": { "type": "string" },
+        "categoryName": { "type": "string" },
+        "categoryColorHex": { "type": "string" },
+        "classSection": { "type": "string" },
+        "planType": {
+          "type": "string",
+          "enum": ["LECTURE", "TASK", "EXAM", "MEETING"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PLANNED", "IN_PROGRESS", "COMPLETED"]
+        },
+        "reminderEnabled": { "type": "boolean" },
+        "reminderMinutesBefore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "title", "notes", "dateKey", "startTime", "durationMinutes",
+        "categoryId", "categoryName", "categoryColorHex", "classSection",
+        "planType", "status", "reminderEnabled", "reminderMinutesBefore",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student roster entry managed by the teacher.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "rollNumber": { "type": "string" },
+        "classSection": { "type": "string" },
+        "parentName": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "rollNumber", "classSection", "parentName", "mobileNumber", "notes", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily student attendance status keyed by date and student ID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "classSection": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["PRESENT", "ABSENT", "LATE", "EXCUSED"]
+        },
+        "remark": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentId", "studentName", "classSection", "dateKey", "status", "remark", "createdAt", "updatedAt"]
+    },
+    "Assessment": {
+      "title": "Assessment",
+      "description": "Quiz, assignment, or exam definition for grading progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "classSection": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "maxScore": { "type": "integer" },
+        "categoryName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "classSection", "dateKey", "maxScore", "categoryName", "createdAt", "updatedAt"]
+    },
+    "GradeEntry": {
+      "title": "GradeEntry",
+      "description": "Individual student grade score for an assessment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "assessmentId": { "type": "string" },
+        "assessmentTitle": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "classSection": { "type": "string" },
+        "score": { "type": "number" },
+        "maxScore": { "type": "integer" },
+        "feedback": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "assessmentId", "assessmentTitle", "studentId", "studentName",
+        "classSection", "score", "maxScore", "feedback", "createdAt", "updatedAt"
+      ]
+    },
+    "StudentNotificationLog": {
+      "title": "StudentNotificationLog",
+      "description": "Scheduled or dispatched student update notification via App, WhatsApp, or SMS.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "recipientPhone": { "type": "string" },
+        "channel": {
+          "type": "string",
+          "enum": ["APP", "WHATSAPP", "SMS"]
+        },
+        "message": { "type": "string" },
+        "scheduledAtMillis": { "type": "integer" },
+        "status": {
+          "type": "string",
+          "enum": ["SCHEDULED", "DISPATCHED", "CANCELLED"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "studentId", "studentName", "recipientPhone", "channel",
+        "message", "scheduledAtMillis", "status", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/TeacherProfile" },
+      "description": "Teacher profile and verified mobile preferences."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/TaskCategory" },
+      "description": "Teacher's custom planner categories."
+    },
+    "/users/{userId}/plans/{planId}": {
+      "schema": { "$ref": "#/entities/PlannerItem" },
+      "description": "Teacher's monthly plans, lectures, and tasks."
+    },
+    "/users/{userId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Teacher's student roster."
+    },
+    "/users/{userId}/attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily attendance records."
+    },
+    "/users/{userId}/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/Assessment" },
+      "description": "Class assessments and exams."
+    },
+    "/users/{userId}/grades/{gradeId}": {
+      "schema": { "$ref": "#/entities/GradeEntry" },
+      "description": "Student assessment grades."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/StudentNotificationLog" },
+      "description": "Scheduled and sent student update notifications."
+    }
+  }
+}

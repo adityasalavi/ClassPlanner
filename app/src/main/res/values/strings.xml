@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">ClassPlan</string>
+    <string name="notification_channel_name">ClassPlan Reminders</string>
+    <string name="notification_channel_desc">Scheduled lecture reminders and student update notifications.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="tagline_subtitle">Monthly lecture planner, student roster, attendance &amp; grading workspace.</string>
+</resources>
